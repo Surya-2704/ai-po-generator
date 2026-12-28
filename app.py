@@ -15,8 +15,9 @@ order: list using info, parties, payment, items, totals, terms
 Keep current values unless the request changes them.
 Current: {json.dumps(current)}
 Request: {instruction}"""
-    reply = genai.Client(api_key=key).models.generate_content(
-        model=MODEL, contents=prompt, config={"response_mime_type": "application/json"})
+    with genai.Client(api_key=key) as client:
+        reply = client.models.generate_content(
+            model=MODEL, contents=prompt, config={"response_mime_type": "application/json"})
     return validate(json.loads(reply.text))
 
 st.set_page_config(page_title="AI Purchase Order Generator", page_icon="📋")
