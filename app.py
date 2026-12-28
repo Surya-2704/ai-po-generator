@@ -12,13 +12,23 @@ def ask_ai(key, instruction, current):
 colour: blue, green, maroon, grey or orange
 compact, highlight_delivery, large_supplier: true or false
 order: list using info, parties, payment, items, totals, terms
+font: Helvetica, Times or Courier
+text_size: small, normal or large
+align: left, center or right (heading and logo)
+table_style: grid, striped or minimal
+highlight_total: true or false
+title: heading text, "" for default
+footer: extra note at the bottom, "" for none
+hide: list from payment, terms, code, hsn, unit, tax
+unsupported: short text naming anything requested that these keys cannot do, else ""
 Keep current values unless the request changes them.
 Current: {json.dumps(current)}
 Request: {instruction}"""
     with genai.Client(api_key=key) as client:
         reply = client.models.generate_content(
             model=MODEL, contents=prompt, config={"response_mime_type": "application/json"})
-    return validate(json.loads(reply.text))
+    raw = json.loads(reply.text)
+    return validate(raw), str(raw.get("unsupported", ""))
 
 st.set_page_config(page_title="AI Purchase Order Generator", page_icon="📋")
 st.markdown("""<style>
@@ -85,8 +95,12 @@ with design, st.container(border=True, key="card_ai"):
         else:
             try:
                 with st.spinner("Designing..."):
-                    st.session_state.spec = ask_ai(key, instruction, st.session_state.spec)
-                st.success("Layout updated. Open the Preview tab.")
+                    old = st.session_state.spec
+                st.session_state.spec, missing = ask_ai(key, instruction, old)
+                changed = [k for k, v in st.session_state.spec.items() if old.get(k) != v]
+                st.success("Changed: " + (", ".join(changed) or "nothing"))
+                if missing:
+                    st.warning(f"Not supported yet: {missing}")
             except Exception as e:
                 st.error(f"AI request failed: {e}")
     with st.expander("Current layout (JSON)"):
